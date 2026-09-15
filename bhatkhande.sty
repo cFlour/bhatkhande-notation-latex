@@ -1,0 +1,152 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{bhatkhande}[2026/08/29 v0.2 Swara notation converter]
+
+\RequirePackage{fontspec}
+\RequirePackage{xstring}
+\RequirePackage{environ}
+
+\newfontfamily\devanagarifont{Noto Sans Devanagari}
+
+% --- modifier rendering ---
+\newcommand{\komal}[1]{\underline{#1}}
+\newcommand{\tivra}[1]{\overline{#1}}
+\newcommand{\upperoctave}[1]{\textsuperscript{.}#1}
+\newcommand{\loweroctave}[1]{#1\textsubscript{.}}
+
+% --- base letter table ---
+\newcommand{\baseletter}[1]{%
+  \IfStrEqCase{#1}{%
+    {S}{स}{R}{र}{G}{ग}{M}{म}{P}{प}{D}{ध}{N}{न}%
+    {s}{स}{r}{र}{g}{ग}{m}{म}{p}{प}{d}{ध}{n}{न}%
+  }[\textbf{?}]%
+}
+
+% --- octave/tivra/case parser (unchanged from v0.1) ---
+\newcommand{\parseswara}[1]{%
+  \IfBeginWith{#1}{.}%
+    {\loweroctave{\parseswaraB{\StrGobbleLeft{#1}{1}}}}%
+    {\parseswaraB{#1}}%
+}
+\newcommand{\parseswaraB}[1]{%
+  \IfEndWith{#1}{.}%
+    {\upperoctave{\parseswaraC{\StrGobbleRight{#1}{1}}}}%
+    {\parseswaraC{#1}}%
+}
+\newcommand{\parseswaraC}[1]{%
+  \IfEndWith{#1}{'}%
+    {\tivra{\parseswaraD{\StrGobbleRight{#1}{1}}}}%
+    {\parseswaraD{#1}}%
+}
+\newcommand{\parseswaraD}[1]{%
+  \StrCompare{#1}{\MakeUppercase{#1}}[\iscaseresult]%
+  \ifnum\iscaseresult=0
+    \baseletter{#1}%
+  \else
+    \komal{\baseletter{#1}}%
+  \fi
+}
+
+% --- NEW: lyric (:) and marker (!) attachment ---
+% token grammar: note[:lyric][!marker]
+\newcommand{\swara}[1]{%
+  \IfInStr{#1}{!}%
+    {\StrBefore{#1}{!}[\swaratemp]\StrAfter{#1}{!}[\swaramarker]}%
+    {\def\swaratemp{#1}\def\swaramarker{}}%
+  \IfInStr{\swaratemp}{:}%
+    {\StrBefore{\swaratemp}{:}[\swarabare]\StrAfter{\swaratemp}{:}[\swaralyric]}%
+    {\let\swarabare\swaratemp\def\swaralyric{}}%
+  \swarabuild{\swarabare}{\swaramarker}{\swaralyric}%
+}
+\newcommand{\swarabuild}[3]{%
+  \def\markerX{#2}\def\lyricX{#3}%
+  \ifx\markerX\@empty
+    \ifx\lyricX\@empty
+      {\devanagarifont\parseswara{#1}}%
+    \else
+      \shortstack{{\devanagarifont\parseswara{#1}}\\{\footnotesize#3}}%
+    \fi
+  \else
+    \ifx\lyricX\@empty
+      \shortstack{{\footnotesize#2}\\{\devanagarifont\parseswara{#1}}}%
+    \else
+      \shortstack{{\footnotesize#2}\\{\devanagarifont\parseswara{#1}}\\{\footnotesize#3}}%
+    \fi
+  \fi
+}
+
+% --- NEW: kan swar (leading * = small raised grace note, no space after) ---
+\newcommand{\rendernote}[1]{%
+  \IfBeginWith{#1}{*}%
+    {\textsuperscript{\footnotesize\swara{\StrGobbleLeft{#1}{1}}}}%
+    {\swara{#1}}%
+}
+
+% --- swarline: space-separated string, "|"/"||" pass through ---
+\newcommand{\swaraortaal}[1]{%
+  \IfBeginWith{#1}{*}%
+    {\rendernote{#1}}%
+    {\IfStrEq{#1}{|}{\,|\,\ }{\IfStrEq{#1}{||}{\,||\,\ }{\swara{#1}\ }}}%
+}
+\newcommand{\swarline}[1]{%
+  \StrSubstitute{#1}{ }{,}[\tmplist]%
+  \@for\tok:=\tmplist\do{\swaraortaal{\tok}}%
+}
+
+% --- NEW: custom taal definitions ---
+\newcount\khandcount
+\newcount\khandnotecount
+\newcommand{\definetaal}[3]{%
+  \@namedef{taal@#1@sizes}{#2}%
+  \khandcount=0
+  \@for\m:=#3\do{%
+    \advance\khandcount by 1
+    \expandafter\edef\csname taal@#1@marker\the\khandcount\endcsname{\m}%
+  }%
+}
+
+% renders one khand's notes, marker stacked above the first note
+\newcommand{\renderkhand}[2]{%
+  \@ifundefined{taal@#1@marker\the\khandcount}%
+    {\def\thismarker{}}%
+    {\edef\thismarker{\csname taal@#1@marker\the\khandcount\endcsname}}%
+  \StrSubstitute{#2}{ }{,}[\khandnotes]%
+  \khandnotecount=0
+  \@for\tok:=\khandnotes\do{%
+    \advance\khandnotecount by 1
+    \ifnum\khandnotecount=1
+      \ifx\thismarker\@empty
+        \rendernote{\tok}%
+      \else
+        \shortstack{{\footnotesize\thismarker}\\{\rendernote{\tok}}}%
+      \fi
+    \else
+      \rendernote{\tok}\ %
+    \fi
+  }%
+  \ |\ %
+}
+
+% splits body text on "|", one khand at a time
+\def\dosplitkhand#1#2|#3\@nil{%
+  \advance\khandcount by 1
+  \renderkhand{#1}{#2}%
+  \def\rest{#3}%
+  \ifx\rest\@empty\else
+    \expandafter\dosplitkhand\expandafter{#1}#3|\@nil
+  \fi
+}
+\newcommand{\dosplitkhandstart}[2]{\dosplitkhand{#2}#1|\@nil}
+\newcommand{\rendertaalbody}[2]{%
+  \khandcount=0
+  \edef\taalbodyexpanded{#2}%
+  \expandafter\dosplitkhandstart\expandafter{\taalbodyexpanded}{#1}%
+  |%
+}
+
+% --- environments ---
+\NewEnviron{aalaap}{%
+  \swarline{\BODY}%
+}
+\NewEnviron{taalnotation}[1]{%
+  \rendertaalbody{#1}{\BODY}%
+}
