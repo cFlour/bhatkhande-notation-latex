@@ -1,4 +1,4 @@
-# Bhatkhande Notation in LaTeX
+# bhatkhande.sty
 
 A LaTeX package for typesetting Hindustani classical music notation (Bhatkhande system) in Devanagari script, using a plain-Roman-letter shorthand.
 
@@ -57,7 +57,7 @@ Every note follows this pattern (everything except the base letter is optional):
 | The letter | `S R G M P D N` | Uppercase = shuddha (natural) | `S` |
 | The letter | `r g d n` | Lowercase = komal (flat) — rendered underlined | `r` |
 | After the letter | `.` | Upper octave (tara saptak) | `G.` |
-| After that | `'` | Tivra mark — rendered overlined. Works mechanically on any letter; musical validity isn't checked | `m'` |
+| After that | `'` | Tivra mark — a small vertical tick above the note (can be switched to an overline, see Settings). Works mechanically on any letter; musical validity isn't checked | `m'` |
 | After that | `:text` | Lyric/syllable, printed below the note | `S:sa` |
 | After that | `!text` | Marker, printed above the note | `S!x` |
 | Before the whole token | `*` | Kan swar — shown small and raised, glued with no space to the following note | `*G R` |
@@ -78,7 +78,7 @@ S R g G M P d D N .n *G R:re!x
 \end{aalaap}
 ```
 
-**`taalnotation` environment** — for taal-synced compositions. Takes a taal name as an argument, splits notes on `|` into khands, and automatically places the correct marker above the first note of each khand:
+**`taalnotation` environment** — for taal-synced compositions. An optional `[tight]` argument removes the extra blank line before/after the block: `\begin{taalnotation}[tight]{teentaal}`. Takes a taal name as an argument, splits notes on `|` into khands, and automatically places the correct marker above the first note of each khand:
 ```latex
 \begin{taalnotation}{teentaal}
 S R G M | P D N S | S N D P | M G R S
@@ -93,6 +93,17 @@ S R G M | P D N S | S N D P | M G R S
 - **khand-sizes**: comma-separated matra count per khand. Currently stored but not enforced against what you actually type.
 - **markers**: comma-separated, one per khand, same order — `X` for sam, `0`/`O` for khali, numbers for the rest.
 
+## Settings
+
+Put these in your preamble after `\usepackage{bhatkhande}`:
+
+```latex
+\renewcommand{\tivrastyle}{bar}        % overline instead of the default vertical tick
+\renewcommand{\taallinefactor}{2.5}    % line spacing inside notation blocks (default 2)
+\taalspacefalse                         % no extra blank line around notation blocks
+\renewcommand{\octavedowngap}{0.3ex}   % fine-tune octave dot placement (also \octaveupgap)
+```
+
 ## Current limitations
 
 - `|` and `||` inside `aalaap` print as plain literal bars — no khand logic there (that's only active inside `taalnotation`).
@@ -105,4 +116,4 @@ S R G M | P D N S | S N D P | M G R S
 
 ## Version
 
-v0.2 — swara conversion, octave/komal/tivra, lyrics, markers, kan swar, custom taal definitions, `aalaap` and `taalnotation` environments.
+v0.3 — swara conversion, octave/komal/tivra, lyrics, markers, kan swar, custom taal definitions, `aalaap` and `taalnotation` environments.
