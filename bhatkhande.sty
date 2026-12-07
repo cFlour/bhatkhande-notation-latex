@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{bhatkhande}[2026/12/07 v0.3 Swara notation converter]
+\ProvidesPackage{bhatkhande}[2026/12/07 v0.3.1 Swara notation converter]
 
 \RequirePackage{fontspec}
 \RequirePackage{xstring}
@@ -9,6 +9,7 @@
 
 % --- tunable settings (change with \renewcommand after \usepackage) ---
 \newcommand{\tivrastyle}{tick}      % tick = vertical stroke above, bar = overline
+\newcommand{\tivraclearance}{0.4ex}  % extra space kept free above the tivra mark
 \newcommand{\octaveupgap}{0pt}      % dot above: extra distance above the note
 \newcommand{\octavedowngap}{0.2ex}  % dot below: extra distance below the note
 \newcommand{\taallinefactor}{2}     % line spacing inside notation environments
@@ -17,6 +18,7 @@
 % --- modifier rendering ---
 \newcommand{\komal}[1]{\underline{#1}}
 \newcommand{\tivra}[1]{{\setbox0\hbox{#1}\leavevmode
+  \vrule width0pt height\dimexpr\ht0+1.5ex+\tivraclearance\relax depth0pt
   \IfStrEq{\tivrastyle}{bar}%
     {\rlap{\raisebox{\dimexpr\ht0+0.2ex\relax}{\rule{\wd0}{0.4pt}}}}%
     {\rlap{\hbox to\wd0{\hss\raisebox{\dimexpr\ht0+0.1ex\relax}{\rule{0.5pt}{1.2ex}}\hss}}}%
