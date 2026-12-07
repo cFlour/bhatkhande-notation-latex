@@ -1,15 +1,16 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{bhatkhande}[2026/08/29 v0.2 Swara notation converter]
+\ProvidesPackage{bhatkhande}[2026/12/07 v0.2.1 Swara notation converter]
 
 \RequirePackage{fontspec}
 \RequirePackage{xstring}
 \RequirePackage{environ}
 
-\newfontfamily\devanagarifont{Noto Sans Devanagari}
+\newfontfamily\devanagarifont[Script=Devanagari]{Noto Sans Devanagari}
 
 % --- modifier rendering ---
 \newcommand{\komal}[1]{\underline{#1}}
-\newcommand{\tivra}[1]{\overline{#1}}
+\newcommand{\tivra}[1]{{\setbox0\hbox{#1}\leavevmode
+  \rlap{\raisebox{\dimexpr\ht0+0.2ex\relax}{\rule{\wd0}{0.4pt}}}\box0}}
 \newcommand{\upperoctave}[1]{\textsuperscript{.}#1}
 \newcommand{\loweroctave}[1]{#1\textsubscript{.}}
 
@@ -21,41 +22,45 @@
   }[\textbf{?}]%
 }
 
-% --- octave/tivra/case parser (unchanged from v0.1) ---
+% --- octave / tivra / komal parser ---
+% each stage stores its intermediate result in its own macro
 \newcommand{\parseswara}[1]{%
   \IfBeginWith{#1}{.}%
-    {\loweroctave{\parseswaraB{\StrGobbleLeft{#1}{1}}}}%
+    {\StrGobbleLeft{#1}{1}[\psA]\loweroctave{\parseswaraB{\psA}}}%
     {\parseswaraB{#1}}%
 }
 \newcommand{\parseswaraB}[1]{%
   \IfEndWith{#1}{.}%
-    {\upperoctave{\parseswaraC{\StrGobbleRight{#1}{1}}}}%
+    {\StrGobbleRight{#1}{1}[\psB]\upperoctave{\parseswaraC{\psB}}}%
     {\parseswaraC{#1}}%
 }
 \newcommand{\parseswaraC}[1]{%
   \IfEndWith{#1}{'}%
-    {\tivra{\parseswaraD{\StrGobbleRight{#1}{1}}}}%
+    {\StrGobbleRight{#1}{1}[\psC]\tivra{\parseswaraD{\psC}}}%
     {\parseswaraD{#1}}%
 }
 \newcommand{\parseswaraD}[1]{%
-  \IfSubStr{srgmpdn}{#1}%
-    {\komal{\baseletter{#1}}}%
-    {\baseletter{#1}}%
+  \IfStrEqCase{#1}{%
+    {s}{\komal{\baseletter{#1}}}{r}{\komal{\baseletter{#1}}}%
+    {g}{\komal{\baseletter{#1}}}{m}{\komal{\baseletter{#1}}}%
+    {p}{\komal{\baseletter{#1}}}{d}{\komal{\baseletter{#1}}}%
+    {n}{\komal{\baseletter{#1}}}%
+  }[\baseletter{#1}]%
 }
 
-% --- NEW: lyric (:) and marker (!) attachment ---
-% token grammar: note[:lyric][!marker]
+% --- \swara: note[:lyric][!marker] ---
 \newcommand{\swara}[1]{%
-  \IfSubStr{#1}{!}%
-    {\StrBefore{#1}{!}[\swaratemp]\StrAfter{#1}{!}[\swaramarker]}%
-    {\def\swaratemp{#1}\def\swaramarker{}}%
+  \edef\swaraA{#1}%
+  \IfSubStr{\swaraA}{!}%
+    {\StrBefore{\swaraA}{!}[\swaratemp]\StrAfter{\swaraA}{!}[\swaramarker]}%
+    {\let\swaratemp\swaraA\def\swaramarker{}}%
   \IfSubStr{\swaratemp}{:}%
     {\StrBefore{\swaratemp}{:}[\swarabare]\StrAfter{\swaratemp}{:}[\swaralyric]}%
     {\let\swarabare\swaratemp\def\swaralyric{}}%
   \swarabuild{\swarabare}{\swaramarker}{\swaralyric}%
 }
 \newcommand{\swarabuild}[3]{%
-  \def\markerX{#2}\def\lyricX{#3}%
+  \edef\markerX{#2}\edef\lyricX{#3}%
   \ifx\markerX\@empty
     \ifx\lyricX\@empty
       {\devanagarifont\parseswara{#1}}%
@@ -71,25 +76,27 @@
   \fi
 }
 
-% --- NEW: kan swar (leading * = small raised grace note, no space after) ---
+% --- kan swar: leading * = small raised note, no space after ---
 \newcommand{\rendernote}[1]{%
   \IfBeginWith{#1}{*}%
-    {\textsuperscript{\footnotesize\swara{\StrGobbleLeft{#1}{1}}}}%
+    {\StrGobbleLeft{#1}{1}[\kantmp]\textsuperscript{\footnotesize\swara{\kantmp}}}%
     {\swara{#1}}%
 }
 
-% --- swarline: space-separated string, "|"/"||" pass through ---
+% --- swarline: space-separated string ---
 \newcommand{\swaraortaal}[1]{%
-  \IfBeginWith{#1}{*}%
-    {\rendernote{#1}}%
-    {\IfStrEq{#1}{|}{\,|\,\ }{\IfStrEq{#1}{||}{\,||\,\ }{\swara{#1}\ }}}%
+  \IfStrEq{#1}{}{}{%
+    \IfBeginWith{#1}{*}%
+      {\rendernote{#1}}%
+      {\IfStrEq{#1}{|}{\,|\,\ }{\IfStrEq{#1}{||}{\,||\,\ }{\swara{#1}\ }}}%
+  }%
 }
 \newcommand{\swarline}[1]{%
   \StrSubstitute{#1}{ }{,}[\tmplist]%
   \@for\tok:=\tmplist\do{\swaraortaal{\tok}}%
 }
 
-% --- NEW: custom taal definitions ---
+% --- custom taals ---
 \newcount\khandcount
 \newcount\khandnotecount
 \newcommand{\definetaal}[3]{%
@@ -101,7 +108,7 @@
   }%
 }
 
-% renders one khand's notes, marker stacked above the first note
+% one khand: marker stacked above its first note
 \newcommand{\renderkhand}[2]{%
   \@ifundefined{taal@#1@marker\the\khandcount}%
     {\def\thismarker{}}%
@@ -109,27 +116,29 @@
   \StrSubstitute{#2}{ }{,}[\khandnotes]%
   \khandnotecount=0
   \@for\tok:=\khandnotes\do{%
-    \advance\khandnotecount by 1
-    \ifnum\khandnotecount=1
-      \ifx\thismarker\@empty
-        \rendernote{\tok}%
+    \IfStrEq{\tok}{}{}{%
+      \advance\khandnotecount by 1
+      \ifnum\khandnotecount=1
+        \ifx\thismarker\@empty
+          \rendernote{\tok}%
+        \else
+          \shortstack{{\footnotesize\thismarker}\\{\rendernote{\tok}}}%
+        \fi
       \else
-        \shortstack{{\footnotesize\thismarker}\\{\rendernote{\tok}}}%
+        \rendernote{\tok}\ %
       \fi
-    \else
-      \rendernote{\tok}\ %
-    \fi
+    }%
   }%
   \ |\ %
 }
 
-% splits body text on "|", one khand at a time
+% split body on "|", one khand at a time (body gets one extra | appended once)
 \def\dosplitkhand#1#2|#3\@nil{%
   \advance\khandcount by 1
   \renderkhand{#1}{#2}%
   \def\rest{#3}%
   \ifx\rest\@empty\else
-    \expandafter\dosplitkhand\expandafter{#1}#3|\@nil
+    \expandafter\dosplitkhand\expandafter{#1}#3\@nil
   \fi
 }
 \newcommand{\dosplitkhandstart}[2]{\dosplitkhand{#2}#1|\@nil}
