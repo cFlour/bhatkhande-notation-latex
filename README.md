@@ -99,6 +99,7 @@ Put these in your preamble after `\usepackage{bhatkhande}`:
 
 ```latex
 \renewcommand{\tivrastyle}{bar}        % overline instead of the default vertical tick
+\renewcommand{\tivraclearance}{0.6ex}  % free space above the tivra mark (default 0.4ex)
 \renewcommand{\taallinefactor}{2.5}    % line spacing inside notation blocks (default 2)
 \taalspacefalse                         % no extra blank line around notation blocks
 \renewcommand{\octavedowngap}{0.3ex}   % fine-tune octave dot placement (also \octaveupgap)
