@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{bhatkhande}[2026/12/07 v0.2.1 Swara notation converter]
+\ProvidesPackage{bhatkhande}[2026/12/07 v0.3 Swara notation converter]
 
 \RequirePackage{fontspec}
 \RequirePackage{xstring}
@@ -7,12 +7,43 @@
 
 \newfontfamily\devanagarifont[Script=Devanagari]{Noto Sans Devanagari}
 
+% --- tunable settings (change with \renewcommand after \usepackage) ---
+\newcommand{\tivrastyle}{tick}      % tick = vertical stroke above, bar = overline
+\newcommand{\octaveupgap}{0pt}      % dot above: extra distance above the note
+\newcommand{\octavedowngap}{0.2ex}  % dot below: extra distance below the note
+\newcommand{\taallinefactor}{2}     % line spacing inside notation environments
+\newif\iftaalspace \taalspacetrue   % \taalspacefalse = no blank line around environments
+
 % --- modifier rendering ---
 \newcommand{\komal}[1]{\underline{#1}}
 \newcommand{\tivra}[1]{{\setbox0\hbox{#1}\leavevmode
-  \rlap{\raisebox{\dimexpr\ht0+0.2ex\relax}{\rule{\wd0}{0.4pt}}}\box0}}
-\newcommand{\upperoctave}[1]{\textsuperscript{.}#1}
-\newcommand{\loweroctave}[1]{#1\textsubscript{.}}
+  \IfStrEq{\tivrastyle}{bar}%
+    {\rlap{\raisebox{\dimexpr\ht0+0.2ex\relax}{\rule{\wd0}{0.4pt}}}}%
+    {\rlap{\hbox to\wd0{\hss\raisebox{\dimexpr\ht0+0.1ex\relax}{\rule{0.5pt}{1.2ex}}\hss}}}%
+  \box0}}
+\newcommand{\upperoctave}[1]{{\setbox0\hbox{#1}\leavevmode
+  \rlap{\hbox to\wd0{\hss\raisebox{\dimexpr\ht0+\octaveupgap\relax}%
+    {{\normalfont\scriptsize\textbullet}}\hss}}\box0}}
+\newcommand{\loweroctave}[1]{{\setbox0\hbox{#1}\leavevmode
+  \rlap{\hbox to\wd0{\hss\raisebox{\dimexpr-\dp0-\octavedowngap\relax}%
+    {{\normalfont\scriptsize\textbullet}}\hss}}\box0}}
+
+% --- note with optional marker above and lyric below (note stays on baseline) ---
+\newcommand{\notestack}[3]{{%
+  \edef\nsm{#2}\edef\nsl{#3}%
+  \setbox0\hbox{#1}\setbox1\hbox{\footnotesize\nsm}\setbox2\hbox{\footnotesize\nsl}%
+  \dimen0=\wd0
+  \ifdim\wd1>\dimen0 \dimen0=\wd1 \fi
+  \ifdim\wd2>\dimen0 \dimen0=\wd2 \fi
+  \leavevmode
+  \ifx\nsm\@empty\else
+    \rlap{\hbox to\dimen0{\hss\raise\dimexpr\ht0+\dp1+0.3ex\relax\copy1\hss}}%
+  \fi
+  \ifx\nsl\@empty\else
+    \rlap{\hbox to\dimen0{\hss\lower\dimexpr\dp0+\ht2+0.3ex\relax\copy2\hss}}%
+  \fi
+  \hbox to\dimen0{\hss\box0\hss}%
+}}
 
 % --- base letter table ---
 \newcommand{\baseletter}[1]{%
@@ -23,7 +54,6 @@
 }
 
 % --- octave / tivra / komal parser ---
-% each stage stores its intermediate result in its own macro
 \newcommand{\parseswara}[1]{%
   \IfBeginWith{#1}{.}%
     {\StrGobbleLeft{#1}{1}[\psA]\loweroctave{\parseswaraB{\psA}}}%
@@ -57,23 +87,7 @@
   \IfSubStr{\swaratemp}{:}%
     {\StrBefore{\swaratemp}{:}[\swarabare]\StrBehind{\swaratemp}{:}[\swaralyric]}%
     {\let\swarabare\swaratemp\def\swaralyric{}}%
-  \swarabuild{\swarabare}{\swaramarker}{\swaralyric}%
-}
-\newcommand{\swarabuild}[3]{%
-  \edef\markerX{#2}\edef\lyricX{#3}%
-  \ifx\markerX\@empty
-    \ifx\lyricX\@empty
-      {\devanagarifont\parseswara{#1}}%
-    \else
-      \shortstack{{\devanagarifont\parseswara{#1}}\\{\footnotesize#3}}%
-    \fi
-  \else
-    \ifx\lyricX\@empty
-      \shortstack{{\footnotesize#2}\\{\devanagarifont\parseswara{#1}}}%
-    \else
-      \shortstack{{\footnotesize#2}\\{\devanagarifont\parseswara{#1}}\\{\footnotesize#3}}%
-    \fi
-  \fi
+  \notestack{{\devanagarifont\parseswara{\swarabare}}}{\swaramarker}{\swaralyric}%
 }
 
 % --- kan swar: leading * = small raised note, no space after ---
@@ -108,7 +122,7 @@
   }%
 }
 
-% one khand: marker stacked above its first note
+% one khand: taal marker stacked above its first note
 \newcommand{\renderkhand}[2]{%
   \@ifundefined{taal@#1@marker\the\khandcount}%
     {\def\thismarker{}}%
@@ -119,11 +133,7 @@
     \IfStrEq{\tok}{}{}{%
       \advance\khandnotecount by 1
       \ifnum\khandnotecount=1
-        \ifx\thismarker\@empty
-          \rendernote{\tok}%
-        \else
-          \shortstack{{\footnotesize\thismarker}\\{\rendernote{\tok}}}%
-        \fi
+        \notestack{\rendernote{\tok}}{\thismarker}{}%
       \else
         \rendernote{\tok}\ %
       \fi
@@ -132,7 +142,7 @@
   \ |\ %
 }
 
-% split body on "|", one khand at a time (body gets one extra | appended once)
+% split body on "|", one khand at a time (one extra | appended once)
 \def\dosplitkhand#1#2|#3\@nil{%
   \advance\khandcount by 1
   \renderkhand{#1}{#2}%
@@ -149,10 +159,21 @@
   |%
 }
 
-% --- environments ---
-\NewEnviron{aalaap}{%
-  \swarline{\BODY}%
+% --- spacing around environments; optional argument [tight] disables it ---
+\newcommand{\taalenvstart}[1]{%
+  \par
+  \iftaalspace\IfStrEq{#1}{tight}{}{\vspace{\baselineskip}}\fi
+  \begingroup\baselineskip=\taallinefactor\baselineskip\noindent
 }
-\NewEnviron{taalnotation}[1]{%
-  \rendertaalbody{#1}{\BODY}%
+\newcommand{\taalenvend}[1]{%
+  \par\endgroup
+  \iftaalspace\IfStrEq{#1}{tight}{}{\vspace{\baselineskip}}\fi
+}
+
+% --- environments ---
+\NewEnviron{aalaap}[1][]{%
+  \taalenvstart{#1}\swarline{\BODY}\taalenvend{#1}%
+}
+\NewEnviron{taalnotation}[2][]{%
+  \taalenvstart{#1}\rendertaalbody{#2}{\BODY}\taalenvend{#1}%
 }
