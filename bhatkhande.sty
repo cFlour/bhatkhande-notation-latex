@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{bhatkhande}[2026/12/07 v0.3.1 Swara notation converter]
+\ProvidesPackage{bhatkhande}[2026/12/07 v0.4 Swara notation converter]
 
 \RequirePackage{fontspec}
 \RequirePackage{xstring}
@@ -7,18 +7,33 @@
 
 \newfontfamily\devanagarifont[Script=Devanagari]{Noto Sans Devanagari}
 
-% --- tunable settings (change with \renewcommand after \usepackage) ---
-\newcommand{\tivrastyle}{tick}      % tick = vertical stroke above, bar = overline
-\newcommand{\tivraclearance}{0.4ex}  % extra space kept free above the tivra mark
-\newcommand{\octaveupgap}{0pt}      % dot above: extra distance above the note
-\newcommand{\octavedowngap}{0.2ex}  % dot below: extra distance below the note
-\newcommand{\taallinefactor}{2}     % line spacing inside notation environments
-\newif\iftaalspace \taalspacetrue   % \taalspacefalse = no blank line around environments
+% --- tunable settings (change after \usepackage) ---
+\newcommand{\tivrastyle}{tick}       % tick = vertical stroke above, bar = overline
+\newcommand{\tivraclearance}{0.4ex}  % free space kept above the tivra mark
+\newcommand{\octaveupgap}{0pt}       % dot above: extra distance above the note
+\newcommand{\octavedowngap}{0.2ex}   % dot below: extra distance below the note
+\newcommand{\taallinefactor}{2}      % line spacing inside notation environments
+\newif\iftaalspace \taalspacetrue    % \taalspacefalse = no blank line around environments
+\newif\iftivraclear \tivracleartrue  % \tivraclearanceoff = no extra space above tivra
+\newcommand{\tivraclearanceoff}{\tivraclearfalse}
+\newcommand{\tivraclearanceon}{\tivracleartrue}
+
+% --- note checking: off (default) / warn / error ---
+\newcommand{\swarcheckmode}{off}
+\newcommand{\swarcheckoff}{\renewcommand{\swarcheckmode}{off}}
+\newcommand{\swarcheckon}{\renewcommand{\swarcheckmode}{warn}}
+\newcommand{\swarcheckstrict}{\renewcommand{\swarcheckmode}{error}}
+\newcommand{\swarbad}[1]{%
+  \IfStrEq{\swarcheckmode}{warn}%
+    {\PackageWarning{bhatkhande}{#1}}%
+    {\IfStrEq{\swarcheckmode}{error}%
+      {\PackageError{bhatkhande}{#1}{The note is printed without the invalid part.}}{}}%
+}
 
 % --- modifier rendering ---
 \newcommand{\komal}[1]{\underline{#1}}
 \newcommand{\tivra}[1]{{\setbox0\hbox{#1}\leavevmode
-  \vrule width0pt height\dimexpr\ht0+1.5ex+\tivraclearance\relax depth0pt
+  \iftivraclear\vrule width0pt height\dimexpr\ht0+1.5ex+\tivraclearance\relax depth0pt \fi
   \IfStrEq{\tivrastyle}{bar}%
     {\rlap{\raisebox{\dimexpr\ht0+0.2ex\relax}{\rule{\wd0}{0.4pt}}}}%
     {\rlap{\hbox to\wd0{\hss\raisebox{\dimexpr\ht0+0.1ex\relax}{\rule{0.5pt}{1.2ex}}\hss}}}%
@@ -26,8 +41,9 @@
 \newcommand{\upperoctave}[1]{{\setbox0\hbox{#1}\leavevmode
   \rlap{\hbox to\wd0{\hss\raisebox{\dimexpr\ht0+\octaveupgap\relax}%
     {{\normalfont\scriptsize\textbullet}}\hss}}\box0}}
-\newcommand{\loweroctave}[1]{{\setbox0\hbox{#1}\leavevmode
-  \rlap{\hbox to\wd0{\hss\raisebox{\dimexpr-\dp0-\octavedowngap\relax}%
+\newcommand{\loweroctave}[1]{{\setbox0\hbox{#1}%
+  \setbox1\hbox{{\normalfont\scriptsize\textbullet}}\leavevmode
+  \rlap{\hbox to\wd0{\hss\raisebox{\dimexpr-\dp0-\ht1-\octavedowngap\relax}%
     {{\normalfont\scriptsize\textbullet}}\hss}}\box0}}
 
 % --- note with optional marker above and lyric below (note stays on baseline) ---
@@ -52,7 +68,7 @@
   \IfStrEqCase{#1}{%
     {S}{स}{R}{र}{G}{ग}{M}{म}{P}{प}{D}{ध}{N}{न}%
     {s}{स}{r}{र}{g}{ग}{m}{म}{p}{प}{d}{ध}{n}{न}%
-  }[\textbf{?}]%
+  }[\swarbad{Invalid note: `#1' is not a swara}\textbf{?}]%
 }
 
 % --- octave / tivra / komal parser ---
@@ -68,15 +84,23 @@
 }
 \newcommand{\parseswaraC}[1]{%
   \IfEndWith{#1}{'}%
-    {\StrGobbleRight{#1}{1}[\psC]\tivra{\parseswaraD{\psC}}}%
+    {\StrGobbleRight{#1}{1}[\psC]\tivrapath{\psC}}%
     {\parseswaraD{#1}}%
+}
+\newcommand{\tivrapath}[1]{%
+  \IfStrEq{\swarcheckmode}{off}%
+    {\tivra{\parseswaraD{#1}}}%
+    {\IfStrEqCase{#1}{%
+       {m}{\tivra{\baseletter{#1}}}{M}{\tivra{\baseletter{#1}}}%
+     }[\swarbad{Invalid note: tivra #1 does not exist}\parseswaraD{#1}]}%
 }
 \newcommand{\parseswaraD}[1]{%
   \IfStrEqCase{#1}{%
-    {s}{\komal{\baseletter{#1}}}{r}{\komal{\baseletter{#1}}}%
-    {g}{\komal{\baseletter{#1}}}{m}{\komal{\baseletter{#1}}}%
-    {p}{\komal{\baseletter{#1}}}{d}{\komal{\baseletter{#1}}}%
-    {n}{\komal{\baseletter{#1}}}%
+    {r}{\komal{\baseletter{#1}}}{g}{\komal{\baseletter{#1}}}%
+    {d}{\komal{\baseletter{#1}}}{n}{\komal{\baseletter{#1}}}%
+    {s}{\swarbad{Invalid note: komal Sa does not exist}\baseletter{#1}}%
+    {p}{\swarbad{Invalid note: komal Pa does not exist}\baseletter{#1}}%
+    {m}{\swarbad{Invalid note: komal Ma does not exist (use M, or m' for tivra)}\baseletter{#1}}%
   }[\baseletter{#1}]%
 }
 
@@ -122,6 +146,7 @@
     \advance\khandcount by 1
     \expandafter\edef\csname taal@#1@marker\the\khandcount\endcsname{\m}%
   }%
+  \expandafter\edef\csname taal@#1@count\endcsname{\the\khandcount}%
 }
 
 % one khand: taal marker stacked above its first note
@@ -141,13 +166,20 @@
       \fi
     }%
   }%
-  \ |\ %
 }
 
-% split body on "|", one khand at a time (one extra | appended once)
+% split body on "|"; empty pieces are skipped; khand counter cycles through the taal,
+% so markers repeat each avartan and "||" is printed where an avartan ends
 \def\dosplitkhand#1#2|#3\@nil{%
-  \advance\khandcount by 1
-  \renderkhand{#1}{#2}%
+  \StrSubstitute{#2}{ }{}[\khandchk]%
+  \IfStrEq{\khandchk}{}{}{%
+    \ifnum\khandcount>0
+      \ifnum\khandcount=\taalnum \ ||\ \else \ |\ \fi
+    \fi
+    \advance\khandcount by 1
+    \ifnum\khandcount>\taalnum \khandcount=1 \fi
+    \renderkhand{#1}{#2}%
+  }%
   \def\rest{#3}%
   \ifx\rest\@empty\else
     \expandafter\dosplitkhand\expandafter{#1}#3\@nil
@@ -155,10 +187,13 @@
 }
 \newcommand{\dosplitkhandstart}[2]{\dosplitkhand{#2}#1|\@nil}
 \newcommand{\rendertaalbody}[2]{%
+  \@ifundefined{taal@#1@count}%
+    {\PackageError{bhatkhande}{Taal `#1' is not defined}{Define it first with \string\definetaal.}\def\taalnum{1}}%
+    {\edef\taalnum{\csname taal@#1@count\endcsname}}%
   \khandcount=0
   \edef\taalbodyexpanded{#2}%
   \expandafter\dosplitkhandstart\expandafter{\taalbodyexpanded}{#1}%
-  |%
+  \ ||%
 }
 
 % --- spacing around environments; optional argument [tight] disables it ---
