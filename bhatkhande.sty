@@ -38,21 +38,18 @@
     {\parseswaraD{#1}}%
 }
 \newcommand{\parseswaraD}[1]{%
-  \StrCompare{#1}{\MakeUppercase{#1}}[\iscaseresult]%
-  \ifnum\iscaseresult=0
-    \baseletter{#1}%
-  \else
-    \komal{\baseletter{#1}}%
-  \fi
+  \IfSubStr{srgmpdn}{#1}%
+    {\komal{\baseletter{#1}}}%
+    {\baseletter{#1}}%
 }
 
 % --- NEW: lyric (:) and marker (!) attachment ---
 % token grammar: note[:lyric][!marker]
 \newcommand{\swara}[1]{%
-  \IfInStr{#1}{!}%
+  \IfSubStr{#1}{!}%
     {\StrBefore{#1}{!}[\swaratemp]\StrAfter{#1}{!}[\swaramarker]}%
     {\def\swaratemp{#1}\def\swaramarker{}}%
-  \IfInStr{\swaratemp}{:}%
+  \IfSubStr{\swaratemp}{:}%
     {\StrBefore{\swaratemp}{:}[\swarabare]\StrAfter{\swaratemp}{:}[\swaralyric]}%
     {\let\swarabare\swaratemp\def\swaralyric{}}%
   \swarabuild{\swarabare}{\swaramarker}{\swaralyric}%
