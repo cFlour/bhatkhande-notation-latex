@@ -1,5 +1,5 @@
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesPackage{bhatkhande}[2026/12/07 v0.4 Swara notation converter]
+\ProvidesPackage{bhatkhande}[2026/12/07 v0.5 Swara notation converter]
 
 \RequirePackage{fontspec}
 \RequirePackage{xstring}
@@ -13,6 +13,11 @@
 \newcommand{\octaveupgap}{0pt}       % dot above: extra distance above the note
 \newcommand{\octavedowngap}{0.2ex}   % dot below: extra distance below the note
 \newcommand{\taallinefactor}{2}      % line spacing inside notation environments
+\newcommand{\markeroffset}{1.7ex}   % fixed height of markers above the note row
+\newcommand{\notegap}{\hskip 0.5em plus 0.2em minus 0.1em\relax}  % space after every note
+\newif\ifavartanline \avartanlinetrue  % each avartan starts on a new line
+\newcommand{\avartanlinesoff}{\avartanlinefalse}
+\newcommand{\avartanlineson}{\avartanlinetrue}
 \newif\iftaalspace \taalspacetrue    % \taalspacefalse = no blank line around environments
 \newif\iftivraclear \tivracleartrue  % \tivraclearanceoff = no extra space above tivra
 \newcommand{\tivraclearanceoff}{\tivraclearfalse}
@@ -32,8 +37,8 @@
 
 % --- modifier rendering ---
 \newcommand{\komal}[1]{\underline{#1}}
-\newcommand{\tivra}[1]{{\setbox0\hbox{#1}\leavevmode
-  \iftivraclear\vrule width0pt height\dimexpr\ht0+1.5ex+\tivraclearance\relax depth0pt \fi
+\newif\iftivraseen
+\newcommand{\tivra}[1]{{\global\tivraseentrue\setbox0\hbox{#1}\leavevmode
   \IfStrEq{\tivrastyle}{bar}%
     {\rlap{\raisebox{\dimexpr\ht0+0.2ex\relax}{\rule{\wd0}{0.4pt}}}}%
     {\rlap{\hbox to\wd0{\hss\raisebox{\dimexpr\ht0+0.1ex\relax}{\rule{0.5pt}{1.2ex}}\hss}}}%
@@ -46,19 +51,36 @@
   \rlap{\hbox to\wd0{\hss\raisebox{\dimexpr-\dp0-\ht1-\octavedowngap\relax}%
     {{\normalfont\scriptsize\textbullet}}\hss}}\box0}}
 
+% --- reference sizes, measured once the document starts ---
+\newlength{\markerrefht}
+\newlength{\lyricrefht}
+\newlength{\lyricrefdp}
+\AtBeginDocument{%
+  \settoheight{\markerrefht}{\devanagarifont म}%
+  \settodepth{\lyricrefdp}{\komal{\devanagarifont म}}%
+  \settoheight{\lyricrefht}{\footnotesize h}%
+}
+
 % --- note with optional marker above and lyric below (note stays on baseline) ---
+% markers and lyrics sit at fixed levels; they only move out if the note needs more room
 \newcommand{\notestack}[3]{{%
   \edef\nsm{#2}\edef\nsl{#3}%
+  \global\tivraseenfalse
   \setbox0\hbox{#1}\setbox1\hbox{\footnotesize\nsm}\setbox2\hbox{\footnotesize\nsl}%
   \dimen0=\wd0
   \ifdim\wd1>\dimen0 \dimen0=\wd1 \fi
   \ifdim\wd2>\dimen0 \dimen0=\wd2 \fi
+  \dimen1=\dimexpr\markerrefht+\markeroffset\relax
+  \ifdim\dimexpr\ht0+\dp1+0.3ex\relax>\dimen1 \dimen1=\dimexpr\ht0+\dp1+0.3ex\relax\fi
+  \dimen2=\dimexpr\lyricrefdp+\lyricrefht+0.3ex\relax
+  \ifdim\dimexpr\dp0+\lyricrefht+0.3ex\relax>\dimen2 \dimen2=\dimexpr\dp0+\lyricrefht+0.3ex\relax\fi
   \leavevmode
+  \iftivraseen\iftivraclear\vrule width0pt height\dimexpr\ht0+\tivraclearance\relax depth0pt \fi\fi
   \ifx\nsm\@empty\else
-    \rlap{\hbox to\dimen0{\hss\raise\dimexpr\ht0+\dp1+0.3ex\relax\copy1\hss}}%
+    \rlap{\hbox to\dimen0{\hss\raise\dimen1\copy1\hss}}%
   \fi
   \ifx\nsl\@empty\else
-    \rlap{\hbox to\dimen0{\hss\lower\dimexpr\dp0+\ht2+0.3ex\relax\copy2\hss}}%
+    \rlap{\hbox to\dimen0{\hss\lower\dimen2\copy2\hss}}%
   \fi
   \hbox to\dimen0{\hss\box0\hss}%
 }}
@@ -128,7 +150,7 @@
   \IfStrEq{#1}{}{}{%
     \IfBeginWith{#1}{*}%
       {\rendernote{#1}}%
-      {\IfStrEq{#1}{|}{\,|\,\ }{\IfStrEq{#1}{||}{\,||\,\ }{\swara{#1}\ }}}%
+      {\IfStrEq{#1}{|}{|\notegap}{\IfStrEq{#1}{||}{||\notegap}{\swara{#1}\notegap}}}%
   }%
 }
 \newcommand{\swarline}[1]{%
@@ -162,8 +184,9 @@
       \ifnum\khandnotecount=1
         \notestack{\rendernote{\tok}}{\thismarker}{}%
       \else
-        \rendernote{\tok}\ %
+        \rendernote{\tok}%
       \fi
+      \IfBeginWith{\tok}{*}{}{\notegap}%
     }%
   }%
 }
@@ -174,7 +197,11 @@
   \StrSubstitute{#2}{ }{}[\khandchk]%
   \IfStrEq{\khandchk}{}{}{%
     \ifnum\khandcount>0
-      \ifnum\khandcount=\taalnum \ ||\ \else \ |\ \fi
+      \ifnum\khandcount=\taalnum
+        ||\ifavartanline\newline\else\notegap\fi
+      \else
+        |\notegap
+      \fi
     \fi
     \advance\khandcount by 1
     \ifnum\khandcount>\taalnum \khandcount=1 \fi
@@ -193,14 +220,14 @@
   \khandcount=0
   \edef\taalbodyexpanded{#2}%
   \expandafter\dosplitkhandstart\expandafter{\taalbodyexpanded}{#1}%
-  \ ||%
+  ||%
 }
 
 % --- spacing around environments; optional argument [tight] disables it ---
 \newcommand{\taalenvstart}[1]{%
   \par
   \iftaalspace\IfStrEq{#1}{tight}{}{\vspace{\baselineskip}}\fi
-  \begingroup\baselineskip=\taallinefactor\baselineskip\noindent
+  \begingroup\baselineskip=\taallinefactor\baselineskip\sloppy\raggedright\noindent
 }
 \newcommand{\taalenvend}[1]{%
   \par\endgroup
