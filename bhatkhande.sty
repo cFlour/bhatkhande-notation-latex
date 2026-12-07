@@ -52,10 +52,10 @@
 \newcommand{\swara}[1]{%
   \edef\swaraA{#1}%
   \IfSubStr{\swaraA}{!}%
-    {\StrBefore{\swaraA}{!}[\swaratemp]\StrAfter{\swaraA}{!}[\swaramarker]}%
+    {\StrBefore{\swaraA}{!}[\swaratemp]\StrBehind{\swaraA}{!}[\swaramarker]}%
     {\let\swaratemp\swaraA\def\swaramarker{}}%
   \IfSubStr{\swaratemp}{:}%
-    {\StrBefore{\swaratemp}{:}[\swarabare]\StrAfter{\swaratemp}{:}[\swaralyric]}%
+    {\StrBefore{\swaratemp}{:}[\swarabare]\StrBehind{\swaratemp}{:}[\swaralyric]}%
     {\let\swarabare\swaratemp\def\swaralyric{}}%
   \swarabuild{\swarabare}{\swaramarker}{\swaralyric}%
 }
